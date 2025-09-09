@@ -1,0 +1,50 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v2
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v2
+      with:
+        node-version: '16'
+        
+    - name: Install dependencies
+      run: npm install
+      
+    - name: Run tests
+      run: npm test
+      env:
+        # Hardcoded secrets in CI/CD - BAD PRACTICE!
+        DATABASE_URL: postgres://user:test_password_123@localhost:5432/testdb
+        JWT_SECRET: hardcoded_jwt_secret_for_ci_testing
+        STRIPE_SECRET_KEY: sk_test_fake_stripe_secret_key_for_ci_123
+        
+    - name: Build application
+      run: npm run build
+      
+    - name: Deploy to AWS
+      run: |
+        # Hardcoded AWS credentials - VERY BAD!
+        export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+        export AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+        export AWS_DEFAULT_REGION=us-east-1
+        aws s3 sync ./build s3://my-app-bucket
+        
+    - name: Notify Slack
+      run: |
+        curl -X POST -H 'Content-type: application/json' \
+        --data '{"text":"Deployment completed"}' \
+        https://hooks.slack.com/services/T00000000/B00000000/fake_slack_webhook_token_for_ci
+        
+    - name: Update database
+      run: |
+        # Database migration with hardcoded credentials
+        PGPASSWORD=production_db_password_456 psql -h prod-db.example.com -U admin -d myapp -c "SELECT version();"
